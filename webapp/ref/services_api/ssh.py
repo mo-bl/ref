@@ -73,6 +73,48 @@ def build_welcome_message(instance: Instance, requesting_user: User) -> str:
     message-of-the-day), so this is rendered per session rather than
     once per connection.
     """
+    log.info(f"Start of instance {instance} was requested.")
+
+    if not ExerciseImageManager(instance.exercise).is_build():
+        log.error(
+            f"User {instance.user} has an instance ({instance}) of an exercise that is not built. Possibly someone deleted the docker image?"
+        )
+        raise ApiRequestError(
+            error_response(
+                "Inconsistent build state! Please notify the system administrator immediately"
+            )
+        )
+
+    instance_manager = InstanceManager(instance)
+
+    # If the exercise was rebuilt since this instance was created, redeploy
+    # the container against the current canonical image. The user's
+    # persistance overlay is preserved across this — only the container is
+    # recreated. instance_manager.start() does a stop() first, so calling
+    # it unconditionally here gets us a fresh container regardless of the
+    # previous running state.
+    instance_rev = instance.rebuild_counter or 0
+    exercise_rev = instance.exercise.rebuild_counter or 0
+    if instance_rev < exercise_rev:
+        log.info(
+            f"Instance ({instance}) is stale (rebuild_counter "
+            f"{instance_rev} < {exercise_rev}); redeploying against "
+            "current image."
+        )
+        instance_manager.start()
+        instance.rebuild_counter = exercise_rev
+        db.session.add(instance)
+    elif not instance_manager.is_running():
+        log.info(f"Instance ({instance}) is not running. Starting..")
+        instance_manager.start()
+
+    try:
+        ip = instance_manager.get_entry_ip()
+    except Exception:
+        log.error("Failed to get IP of instance. Stopping instance..", exc_info=True)
+        instance_manager.stop()
+        raise
+
     exercise: Exercise = instance.exercise
 
     header = SystemSettingsManager.SSH_WELCOME_MSG.value or ""
