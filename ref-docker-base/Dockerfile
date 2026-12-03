@@ -141,9 +141,9 @@ RUN groupadd -g 7799 admin  && useradd -g 7799 -u 7799 -s /bin/false admin  && \
 RUN echo "user:user" | chpasswd
 
 # Install gef
-RUN wget -4 -O /home/user/.gdbinit-gef.py -q https://gef.blah.cat/py \
-    && echo source /home/user/.gdbinit-gef.py >> /home/user/.gdbinit \
-    && chown user:user /home/user/.gdbinit
+RUN wget -4 -O /home/user/.gdbinit-gef.py -q https://gef.blah.cat/py 
+RUN echo source /home/user/.gdbinit-gef.py >> /home/user/.gdbinit
+RUN chown user:user /home/user/.gdbinit
 
 # Copy mypy and pylint configs
 COPY pylintrc /etc/pylintrc
